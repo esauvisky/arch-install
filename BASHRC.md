@@ -241,10 +241,6 @@ The shell wraps `git` itself and changes behavior for some subcommands.
 - resets non-current branches to the remote when they are cleanly behind
 - warns when branches have diverged
 
-### `git stash`
-
-- bare `git stash` and `git stash push` may auto-generate a stash message with Gemini from the current diff
-
 ## File / Command Safety Changes
 
 ### `rm`

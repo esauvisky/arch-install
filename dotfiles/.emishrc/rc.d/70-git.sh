@@ -236,28 +236,8 @@ if _e git; then
         done < <(git remote)
     }
 
-    function _git_ai_stash_message() {
-        local diff_content
-        diff_content=$(git diff HEAD --no-color 2>/dev/null | head -c 12000)
-        [[ -z "$diff_content" ]] && return 1
-        echo -ne "\e[35m🤖 Analyzing changes with Gemini...\e[0m\n" >&2
-        local sys_prompt="You are a git assistant. Write a git stash message (max 10 words, imperative mood) based on the diff provided. Output ONLY the message text. No quotes, no markdown."
-        _gemini_query "$sys_prompt" "$diff_content"
-    }
-
     function git() {
         case "$1" in
-            stash)
-                if [[ $# -eq 1 || ($# -eq 2 && "$2" == "push") ]]; then
-                    local ai_message
-                    if ai_message=$(_git_ai_stash_message); then
-                        command git stash push -m "🤖 $ai_message"
-                    else
-                        command git "$@"
-                    fi
-                    return
-                fi
-                ;;
             pull)
                 [[ $# -eq 1 ]] && { _git_sync; return; }
                 ;;

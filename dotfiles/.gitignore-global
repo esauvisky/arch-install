@@ -39,3 +39,6 @@ AGENTS.md
 docs/
 
 **/.claude/settings.local.json
+harness/
+
+**/.claude/.cc-writes/

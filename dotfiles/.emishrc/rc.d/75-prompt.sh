@@ -59,7 +59,9 @@ function _set_prompt() {
     if [[ $_last_command == 0 ]]; then
         PS1+="$__GreenBold$__Checkmark 000 "
     else
-        PS1+="$__RedBold$__FancyX $(printf "%03d" $_last_command) "
+        local exit_code
+        printf -v exit_code "%03d" "$_last_command"
+        PS1+="$__RedBold$__FancyX $exit_code "
     fi
 
     PS1+="${_ENV_COLOR}${__Bold}\\u${__ResetBold}@${_HOSTNAME}"
@@ -70,7 +72,7 @@ function _set_prompt() {
 
     # Sets the prompt color according to
     # user (if logged in as root gets red)
-    if [[ $(command id -u) -eq 0 ]]; then
+    if [[ $EUID -eq 0 ]]; then
         PS1+="\\n${__RedBold}\\\$ ${__RedLight}"
     else
         PS1+="\\n${__YellowBold}\\\$ ${__Yellow}"
@@ -87,11 +89,8 @@ function _set_prompt() {
     ## Time right aligned
     # @see: https://superuser.com/questions/187455/right-align-part-of-prompt
     # Update: now with the time it took to run the previous command!
-    printf -v PS1RHS "\e[0m[ \e[0;0;33m%(%b %d %H:%M:%S)T \e[0m]" -1 # -1 is current time
-
-    # Strip ANSI commands before counting length
-    # From: https://www.commandlinefu.com/commands/view/12043/remove-color-special-escape-ansi-codes-from-text-with-sed
-    PS1RHS_stripped=$(echo "$PS1RHS" | sed -e $'s,\x1B\[[0-9;]*[a-zA-Z],,g')
+    printf -v PS1RHS_stripped "[ %(%b %d %H:%M:%S)T ]" -1
+    printf -v PS1RHS "\e[0m[ \e[0;0;33m%s \e[0m]" "${PS1RHS_stripped:2:${#PS1RHS_stripped}-4}"
 
     # Reference: https://en.wikipedia.org/wiki/ANSI_escape_code
     local Save='\e[s' # Save cursor position
@@ -107,9 +106,6 @@ function _set_prompt() {
 
     # Changes the terminal window title to the current dir by default, truncating if too long.
     PS1="\033]0;$(_get_truncated_pwd)\007${PS1}"
-
-    # Otherwise, if something is currently running, run _pre_command and change title to the app's name.
-    trap '_pre_command' DEBUG
 }
 
 ##  +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
@@ -148,3 +144,8 @@ if [[ -n $VTE_VERSION && -f /etc/profile.d/vte.sh ]]; then
 else
     PROMPT_COMMAND='_set_prompt'
 fi
+
+## While a command runs, _pre_command sets the terminal title to its name.
+## Armed once: traps are global, so re-arming it from _set_prompt on each
+## prompt was redundant.
+trap '_pre_command' DEBUG
