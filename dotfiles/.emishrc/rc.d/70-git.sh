@@ -33,8 +33,31 @@ if _e git; then
         git commit --amend -m "$*"
     }
 
+    ## Prints the buffered file entries of the current block, oldest first,
+    ## each suffixed with how long ago it was last modified.
+    function _gits_flush() {
+        local mtime display age diff now=$(printf '%(%s)T' -1)
+        [[ ${#_gits_entries[@]} -gt 0 ]] || return 0
+        while IFS=$'\t' read -r mtime display; do
+            if [[ $mtime == 0 ]]; then
+                echo -e "$display"
+                continue
+            fi
+            diff=$((now - mtime))
+            if ((diff < 60)); then age="${diff}s"
+            elif ((diff < 3600)); then age="$((diff / 60))m"
+            elif ((diff < 86400)); then age="$((diff / 3600))h"
+            elif ((diff < 2592000)); then age="$((diff / 86400))d"
+            else age="$((diff / 2592000))mo"
+            fi
+            echo -e "$display  \e[90m${age} ago\e[00m"
+        done < <(printf '%s\n' "${_gits_entries[@]}" | sort -n -s -t$'\t' -k1,1)
+        _gits_entries=()
+    }
+
     function gits() {
-        local current_block="" line status path emoji
+        local current_block="" line status path emoji mtime p
+        local -a _gits_entries=()
         # Define specific colors for echo output
         local c_orange_light='\033[38;5;214m'
         local c_orange_bold='\033[1;38;5;208m'
@@ -105,6 +128,7 @@ if _e git; then
 
             # Add spacing before sections
             if [[ $line =~ ^(Changes|Untracked|Unmerged) ]]; then
+                _gits_flush
                 echo ""
             fi
 
@@ -136,6 +160,15 @@ if _e git; then
                 status="${BASH_REMATCH[1]}"
                 path="${BASH_REMATCH[2]}"
 
+                # mtime of the file on disk; deleted entries have none and sort first
+                p=${path##* -> }
+                [[ $p == \"*\" ]] && p=${p:1:-1}
+                if [[ $status == *deleted* ]]; then
+                    mtime=0
+                else
+                    mtime=$(stat -c %Y -- "$p")
+                fi
+
                 case "$current_block" in
                     staged)
                         for key in "${!emoji_map[@]}"; do
@@ -144,30 +177,34 @@ if _e git; then
                                 break
                             fi
                         done
-                        echo -e "\e[01;32m     ${emoji:-⚪️}$line\e[00m"
+                        _gits_entries+=("$mtime"$'\t'"\e[01;32m     ${emoji:-⚪️}$line\e[00m")
                         ;;
                     changes)
                         if [[ $status == *modified* ]]; then
-                            echo -e "\e[33m\tmodified:\t$path\e[00m"
+                            _gits_entries+=("$mtime"$'\t'"\e[33m\tmodified:\t$path\e[00m")
                         elif [[ $status == *deleted* ]]; then
-                            echo -e "\e[91m\tdeleted: \t$path\e[00m"
+                            _gits_entries+=("$mtime"$'\t'"\e[91m\tdeleted: \t$path\e[00m")
                         elif [[ $status == *added* || $status == *"new file"* ]]; then
-                            echo -e "\e[92m\tnew file:\t$path\e[00m"
+                            _gits_entries+=("$mtime"$'\t'"\e[92m\tnew file:\t$path\e[00m")
                         elif [[ $status == *renamed* ]]; then
-                            echo -e "\e[95m\trenamed: \t$path\e[00m"
+                            _gits_entries+=("$mtime"$'\t'"\e[95m\trenamed: \t$path\e[00m")
                         elif [[ $status == *typechange* ]]; then
-                            echo -e "\e[93m\ttypechange:\t$path\e[00m"
+                            _gits_entries+=("$mtime"$'\t'"\e[93m\ttypechange:\t$path\e[00m")
                         else
-                            echo -e "$line"
+                            _gits_entries+=("$mtime"$'\t'"$line")
                         fi
                         ;;
                     unmerged)
-                        echo -e "\e[31m\t$status:\t$path\e[00m"
+                        _gits_entries+=("$mtime"$'\t'"\e[31m\t$status:\t$path\e[00m")
                         ;;
                 esac
             elif [[ $line =~ ^[[:space:]]+(.+)$ && $current_block == "untracked" ]]; then
-                echo -e "\e[96m\tuntracked:  \t${BASH_REMATCH[1]}\e[00m"
+                p=${BASH_REMATCH[1]}
+                [[ $p == \"*\" ]] && p=${p:1:-1}
+                mtime=$(stat -c %Y -- "$p")
+                _gits_entries+=("$mtime"$'\t'"\e[96m\tuntracked:  \t${BASH_REMATCH[1]}\e[00m")
             elif [[ -n $line ]]; then
+                 _gits_flush
                  if [[ $line =~ ^Your\ stash\ currently ]]; then
                     echo ""
                     echo -e "\e[37m$line\e[00m"
@@ -176,6 +213,7 @@ if _e git; then
                  fi
             fi
         done < <(git status --show-stash --long 2>/dev/null)
+        _gits_flush
     }
 
     function gitcleanbranches() {
