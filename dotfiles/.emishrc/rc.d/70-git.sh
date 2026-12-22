@@ -226,7 +226,7 @@ if _e git; then
                     echo -e "$line"
                  fi
             fi
-        done < <(git status --show-stash --long 2>/dev/null)
+        done < <(git -c core.quotePath=false status --show-stash --long 2>/dev/null)
         _gits_flush
     }
 
