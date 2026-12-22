@@ -36,8 +36,27 @@ if _e git; then
     ## Prints the buffered file entries of the current block, oldest first,
     ## each suffixed with how long ago it was last modified.
     function _gits_flush() {
-        local mtime display age diff now=$(printf '%(%s)T' -1)
+        local entry path display mtime age diff i now=$(printf '%(%s)T' -1)
+        local -a paths=() lines=()
         [[ ${#_gits_entries[@]} -gt 0 ]] || return 0
+        # One stat for the whole block; a fork per file made big trees crawl.
+        for entry in "${_gits_entries[@]}"; do
+            path=${entry%%$'\t'*}
+            [[ -n $path ]] && paths+=("$path")
+        done
+        local -a mtimes=()
+        [[ ${#paths[@]} -gt 0 ]] && mapfile -t mtimes < <(stat -c %Y -- "${paths[@]}")
+        i=0
+        for entry in "${_gits_entries[@]}"; do
+            path=${entry%%$'\t'*}
+            display=${entry#*$'\t'}
+            if [[ -n $path ]]; then
+                lines+=("${mtimes[i]}"$'\t'"$display")
+                ((i++))
+            else
+                lines+=("0"$'\t'"$display")
+            fi
+        done
         while IFS=$'\t' read -r mtime display; do
             if [[ $mtime == 0 ]]; then
                 echo -e "$display"
@@ -51,12 +70,12 @@ if _e git; then
             else age="$((diff / 2592000))mo"
             fi
             echo -e "$display  \e[90m${age} ago\e[00m"
-        done < <(printf '%s\n' "${_gits_entries[@]}" | sort -n -s -t$'\t' -k1,1)
+        done < <(printf '%s\n' "${lines[@]}" | sort -n -s -t$'\t' -k1,1)
         _gits_entries=()
     }
 
     function gits() {
-        local current_block="" line status path emoji mtime p
+        local current_block="" line status path emoji p
         local -a _gits_entries=()
         # Define specific colors for echo output
         local c_orange_light='\033[38;5;214m'
@@ -160,14 +179,10 @@ if _e git; then
                 status="${BASH_REMATCH[1]}"
                 path="${BASH_REMATCH[2]}"
 
-                # mtime of the file on disk; deleted entries have none and sort first
+                # path on disk for the mtime lookup; deleted entries have none and sort first
                 p=${path##* -> }
                 [[ $p == \"*\" ]] && p=${p:1:-1}
-                if [[ $status == *deleted* ]]; then
-                    mtime=0
-                else
-                    mtime=$(stat -c %Y -- "$p")
-                fi
+                [[ $status == *deleted* ]] && p=""
 
                 case "$current_block" in
                     staged)
@@ -177,32 +192,31 @@ if _e git; then
                                 break
                             fi
                         done
-                        _gits_entries+=("$mtime"$'\t'"\e[01;32m     ${emoji:-⚪️}$line\e[00m")
+                        _gits_entries+=("$p"$'\t'"\e[01;32m     ${emoji:-⚪️}$line\e[00m")
                         ;;
                     changes)
                         if [[ $status == *modified* ]]; then
-                            _gits_entries+=("$mtime"$'\t'"\e[33m\tmodified:\t$path\e[00m")
+                            _gits_entries+=("$p"$'\t'"\e[33m\tmodified:\t$path\e[00m")
                         elif [[ $status == *deleted* ]]; then
-                            _gits_entries+=("$mtime"$'\t'"\e[91m\tdeleted: \t$path\e[00m")
+                            _gits_entries+=("$p"$'\t'"\e[91m\tdeleted: \t$path\e[00m")
                         elif [[ $status == *added* || $status == *"new file"* ]]; then
-                            _gits_entries+=("$mtime"$'\t'"\e[92m\tnew file:\t$path\e[00m")
+                            _gits_entries+=("$p"$'\t'"\e[92m\tnew file:\t$path\e[00m")
                         elif [[ $status == *renamed* ]]; then
-                            _gits_entries+=("$mtime"$'\t'"\e[95m\trenamed: \t$path\e[00m")
+                            _gits_entries+=("$p"$'\t'"\e[95m\trenamed: \t$path\e[00m")
                         elif [[ $status == *typechange* ]]; then
-                            _gits_entries+=("$mtime"$'\t'"\e[93m\ttypechange:\t$path\e[00m")
+                            _gits_entries+=("$p"$'\t'"\e[93m\ttypechange:\t$path\e[00m")
                         else
-                            _gits_entries+=("$mtime"$'\t'"$line")
+                            _gits_entries+=("$p"$'\t'"$line")
                         fi
                         ;;
                     unmerged)
-                        _gits_entries+=("$mtime"$'\t'"\e[31m\t$status:\t$path\e[00m")
+                        _gits_entries+=("$p"$'\t'"\e[31m\t$status:\t$path\e[00m")
                         ;;
                 esac
             elif [[ $line =~ ^[[:space:]]+(.+)$ && $current_block == "untracked" ]]; then
                 p=${BASH_REMATCH[1]}
                 [[ $p == \"*\" ]] && p=${p:1:-1}
-                mtime=$(stat -c %Y -- "$p")
-                _gits_entries+=("$mtime"$'\t'"\e[96m\tuntracked:  \t${BASH_REMATCH[1]}\e[00m")
+                _gits_entries+=("$p"$'\t'"\e[96m\tuntracked:  \t${BASH_REMATCH[1]}\e[00m")
             elif [[ -n $line ]]; then
                  _gits_flush
                  if [[ $line =~ ^Your\ stash\ currently ]]; then
