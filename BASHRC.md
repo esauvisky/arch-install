@@ -255,7 +255,7 @@ Behavior:
 
 ### `cat`
 
-Interactive single-file `cat` may become `bat -P` when the file extension is supported by `bat`.
+Single-file `cat` becomes `bat -P` when the output is a terminal and `bat` is installed. Piped or redirected output always uses the real `cat`.
 
 ### `grep`
 
