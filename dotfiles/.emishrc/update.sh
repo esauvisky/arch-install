@@ -7,7 +7,7 @@
 export _RCVERSION
 _RCVERSION=$(< "$EMISHRC_DIR/VERSION")
 _RCVERSION=${_RCVERSION//[^0-9]/}
-export _DATE="October 11th, 2026"
+export _DATE="December 22nd, 2026"
 
 ## State lives outside $EMISHRC_DIR (wiped on every update) and outside $HOME
 ## proper (clutter, and a dev checkout symlinked at ~/.emishrc would get dirty).
@@ -32,26 +32,28 @@ function _changelog() {
 ${y}Changelog $_RCVERSION ($_DATE)${r}
 ${f}!!! READ THIS CHANGELOG, IT IS IMPORTANT !!!${r}" | sed -e :a -e "s/^.\{1,$(($(tput cols) + 10))\}$/ & /;ta"
     echo -e "
- ${a}Your ${c}~/.bashrc${r}${a} is yours now. Everything else lives in ${c}~/.emishrc/${r}${a}.${r}
+ ${a}If you have ${c}bat${r}${a} installed, ${c}cat${r}${a} was corrupting files. That is fixed.${r}
 
-  ${r}- ${b}${c}~/.bashrc${r}${b} is never overwritten again.${r}
-    ${a}Updates only touch ${c}~/.emishrc/${r}${a}. Your old one was backed up next to it.${r}
-    ${a}Installers that append to the bottom of ${c}~/.bashrc${r}${a} now survive updates,${r}
-    ${a}and they run ${b}after${r}${a} emishrc, so your own settings always win.${r}
+  ${r}- ${b}${c}cat${r}${b} no longer writes color codes into files and pipes.${r}
+    ${a}Things like ${c}cat a.sh > b.sh${r}${a} saved the colors inside ${c}b.sh${r}${a}. Copies you made that way${r}
+    ${a}are still broken. This lists the suspects in the current folder:${r}
+    ${c}command grep -rlP '\\\\x1b\\\\[38;' .${r}
 
-  ${r}- ${b}${c}~/.bash_custom${r}${b} is gone.${r}
-    ${a}Its contents were appended to your ${c}~/.bashrc${r}${a} and the old file renamed${r}
-    ${a}to ${c}~/.bash_custom.migrated${r}${a}. Put new customizations straight in ${c}~/.bashrc${r}${a}.${r}
+  ${r}- ${b}${c}cat${r}${b} is faster and highlights more.${r}
+    ${a}Scripts without an extension get colors too, and it no longer waits up to a second${r}
+    ${a}on some terminals. Binary files show a warning instead of garbage.${r}
 
-  ${r}- ${b}The monolith was split into modules.${r}
-    ${a}${c}~/.emishrc/rc.d/*.sh${r}${a} is sourced in filename order. Skip any of them with${r}
-    ${a}${c}EMISHRC_SKIP=\"50-adb 85-python\"${r}${a}, or disable emishrc entirely with ${c}EMISHRC_DISABLE=1${r}${a}.${r}
+  ${r}- ${b}${c}gits${r}${b} sorts files by modification time.${r}
+    ${a}The newest ones are at the bottom, each with how long ago it changed.${r}
+    ${a}File names with accents are shown as they are.${r}
 
  ${a}Smaller things that came along for the ride.${r}
 
-  ${r}- ${b}Faster git prompt:${r}${a} no more ${c}git status${r}${a}; slow checks time out and show a gray ${c}?${r}${a}.${r}
-  ${r}- ${b}Symlink-aware installer:${r}${a} symlinked dotfiles (repo checkout, stow, chezmoi) are left alone.${r}
-  ${r}- ${b}Nano highlighting survives updates:${r}${a} includes are regenerated as globs on every run. Thanks @root!${r}
+  ${r}- ${b}${c}git stash${r}${b} is plain git again:${r}${a} it no longer sends your diff to Gemini to name the stash.${r}
+  ${r}- ${b}Faster prompt:${r}${a} it starts fewer processes each time it is drawn.${r}
+
+ ${a}Coming from a version before 50? ${c}~/.bashrc${r}${a} is yours now and updates never touch it.${r}
+ ${a}${c}~/.bash_custom${r}${a} was moved into it, and everything else lives in ${c}~/.emishrc/${r}${a}.${r}
   "
 }
 

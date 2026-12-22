@@ -12,7 +12,7 @@
 #   EMISHRC_SKIP="50-adb 85-python"    skip these ~/.emishrc/rc.d/ modules
 #   EMISHRC_NO_UPDATE=1                never check for updates
 #
-# emishrc legacy update marker, do not remove: export _RCVERSION=50
+# emishrc legacy update marker, do not remove: export _RCVERSION=51
 [[ -r "$HOME/.emishrc/init.sh" ]] && source "$HOME/.emishrc/init.sh"
 # =============================== end of emishrc ===============================
 
