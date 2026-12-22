@@ -179,10 +179,11 @@ if _e git; then
                 status="${BASH_REMATCH[1]}"
                 path="${BASH_REMATCH[2]}"
 
-                # path on disk for the mtime lookup; deleted entries have none and sort first
+                # path on disk for the mtime lookup; deleted entries, and staged files
+                # since removed from disk, have none and sort first
                 p=${path##* -> }
                 [[ $p == \"*\" ]] && p=${p:1:-1}
-                [[ $status == *deleted* ]] && p=""
+                [[ $status == *deleted* || ( ! -e $p && ! -L $p ) ]] && p=""
 
                 case "$current_block" in
                     staged)
